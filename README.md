@@ -4,14 +4,14 @@
 <!-- clone-stats:start -->
 <p align="center">
   <a href="https://github.com/XinzeLee/traction-inverter-explorer/graphs/traffic">
-    <img src="https://img.shields.io/badge/Total_Clones-77-7c3aed?style=flat-square" alt="Total tracked repository clones: 77" />
+    <img src="https://img.shields.io/badge/Total_Clones-110-7c3aed?style=flat-square" alt="Total tracked repository clones: 110" />
   </a>
   <a href="https://github.com/XinzeLee/traction-inverter-explorer/graphs/traffic">
-    <img src="https://img.shields.io/badge/Unique_Clones-38-b45309?style=flat-square" alt="Unique repository cloners in the past 14 days: 38" />
+    <img src="https://img.shields.io/badge/Unique_Clones-56-b45309?style=flat-square" alt="Unique repository cloners in the past 14 days: 56" />
   </a>
 </p>
 
-<p align="center"><sub>GitHub traffic (monitoring started on November 24, 2026) · cumulative tracked clones · Till 2026-11-24 UTC</sub></p>
+<p align="center"><sub>GitHub traffic (monitoring started on November 24, 2026) · cumulative tracked clones · Till 2026-12-02 UTC</sub></p>
 <!-- clone-stats:end -->
 
 Explore how a traction inverter fits into a battery electric vehicle and how its power-electronics hardware is assembled. This interactive model connects the inverter’s internal components to the surrounding vehicle power system.
