@@ -34,14 +34,14 @@ export default function App() {
   const selectPart = id => { if (vehicle) setSystemSelected(id); else {setSelected(id);setIsolate(false);} };
   return <div className="app">
     <header className="topbar">
-      <div className="brand brand-astra"><span className="brand-copy"><strong><u>ASTRA</u> Lab</strong><small><span>Next-generation <u>A</u>I for <u>S</u>emiconductors and power elec<u>T</u>ronics</span><span>- <u>R</u>esearch and <u>A</u>dvancements</span></small></span></div>
+      <a className="brand brand-astra" href="https://xinzelee.github.io/" aria-label="Visit Xinze Li's homepage"><span className="brand-copy"><strong><u>ASTRA</u> Lab</strong><small><span>Next-generation <u>A</u>I for <u>S</u>emiconductors and power elec<u>T</u>ronics</span><span>- <u>R</u>esearch and <u>A</u>dvancements</span></small></span></a>
       <div className="header-title">{vehicle ? 'Electric vehicle' : 'Traction inverter'} <span>/</span> {vehicle ? '3D power system' : '3D assembly'}</div>
       <div className="toolbar">
         <button className={vehicle ? 'primary' : ''} onClick={() => {setVehicle(!vehicle);setIsolate(false);}} aria-pressed={vehicle}><CarFront size={17}/><span>{vehicle ? 'Vehicle system' : 'Vehicle view'}</span></button>
         <button className={!vehicle && exploded ? 'primary' : ''} onClick={() => {setVehicle(false);setExploded(vehicle ? true : !exploded);setIsolate(false);}} aria-pressed={!vehicle && exploded}><Layers3 size={17}/><span>{vehicle ? 'Inverter detail' : exploded ? 'Exploded view' : 'Assembled view'}</span></button>
         <button className="reset" onClick={reset} aria-label="Reset view"><RotateCcw size={17}/><span>Reset</span></button>
       </div>
-      <a className="header-repo" href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" aria-label="View source code on GitHub" title="View source code on GitHub"><Github size={20}/></a>
+      <a className="header-repo" href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" aria-label="Traction Inverter Explorer source code on GitHub" title="Traction Inverter Explorer source code on GitHub"><Github size={20}/></a>
     </header>
     <main className="workspace">
       <aside className="parts-panel">
