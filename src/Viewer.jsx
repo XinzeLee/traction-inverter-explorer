@@ -29,7 +29,6 @@ export default function Viewer({ exploded, vehicle, selected, systemSelected, is
     const grid = new THREE.GridHelper(24, 48, 0xbcc8c5, 0xd4dcd8); grid.position.y = -0.655; grid.material.transparent = true; grid.material.opacity = 0.16; scene.add(grid);
     const { group: assembly, parts } = createInverter(THREE); scene.add(assembly);
     const car = createVehicleContext(); car.visible = false;
-    const batteryEnvelope = car.getObjectByName('Illustrative battery envelope'); if (batteryEnvelope) batteryEnvelope.visible = false;
     scene.add(car);
     const { group: system, parts: vehicleParts, connections } = createVehicleSystem(THREE); system.visible = false; scene.add(system);
     const originals = new Map();

@@ -20,7 +20,7 @@ Explore how a traction inverter fits into a battery electric vehicle and how its
 
 <a href="https://xinzelee.github.io/traction-inverter-explorer/"><img src="docs/images/play-3d-model.svg" width="320" alt="Play the interactive 3D model"></a>
 
-[![The traction inverter explorer with an exploded 3D assembly and component details](docs/images/inverter-explorer.jpg)](https://xinzelee.github.io/traction-inverter-explorer/)
+[![The traction inverter explorer with an exploded 3D assembly and component details](docs/images/traction-inverter-assembly.png)](https://xinzelee.github.io/traction-inverter-explorer/)
 
 Rotate and zoom the conceptual three-phase traction inverter, select components, and switch between assembled and exploded views. Isolate the DC-link capacitors, busbars, power modules, gate drivers, control board, current sensors, connections, enclosure, and liquid-cooled cold plate to learn their roles.
 

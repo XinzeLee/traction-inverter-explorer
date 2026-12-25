@@ -25,7 +25,6 @@ export function createVehicleContext() {
   const accent = new THREE.LineBasicMaterial({ color: 0x64c3d0, transparent: true, opacity: 0.32, depthWrite: false });
   const tires = new THREE.MeshStandardMaterial({ color: 0x1a2a34, roughness: 0.85, transparent: true, opacity: 0.72 });
   const rims = new THREE.MeshStandardMaterial({ color: 0x93adba, metalness: 0.65, roughness: 0.35, transparent: true, opacity: 0.75 });
-  const frame = new THREE.MeshStandardMaterial({ color: 0x6f9eac, metalness: 0.3, roughness: 0.55, transparent: true, opacity: 0.17, depthWrite: false });
 
   function line(points, material = edge, closed = false) {
     const geometry = new THREE.BufferGeometry().setFromPoints(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
@@ -40,13 +39,6 @@ export function createVehicleContext() {
     const item = new THREE.Mesh(geometry, material);
     vehicle.add(item);
     return item;
-  }
-  function box(x, y, z, w, h, d, material, name) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    mesh.position.set(x, y, z);
-    mesh.name = name;
-    vehicle.add(mesh);
-    return mesh;
   }
   // Side outline of a generic passenger EV. The cubic curves create a soft,
   // recognizable vehicle silhouette while leaving the hardware unobscured.
@@ -90,9 +82,7 @@ export function createVehicleContext() {
     quad([x0,y0,-halfWidth],[x0,y0,halfWidth],[x1,y1,halfWidth],[x1,y1,-halfWidth], material);
     line([[x0,y0,-halfWidth],[x0,y0,halfWidth]], accent);
   }
-  // Underfloor battery envelope and the barest chassis cues communicate the
-  // installation context without presenting an exact vehicle design.
-  box(-0.3,0.43,0,3.5,0.18,2.16,frame,'Illustrative battery envelope');
+  // Underfloor and chassis outlines frame the separate battery model.
   line([[-2.15,0.55,-1.1],[1.55,0.55,-1.1],[1.55,0.55,1.1],[-2.15,0.55,1.1]],accent,true);
   line([[-3.7,0.62,-1.36],[3.7,0.62,-1.36],[3.7,0.62,1.36],[-3.7,0.62,1.36]],accent,true);
 

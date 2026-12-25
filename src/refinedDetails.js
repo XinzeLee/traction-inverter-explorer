@@ -4,8 +4,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // (https://www.ti.com/lit/ug/tiduf23/tiduf23.pdf, sections 3.1.1.3–3.1.1.7)
 // and LEM HAH3 / HC5 open-aperture sensors (https://www.lem.com/en/hah3,
 // https://www.lem.com/en/hc5). This is an illustrative assembly, not a product replica.
-export function refineInverterDetails(THREE, parts) {
-  const byId = Object.fromEntries(parts.map(part => [part.id, part]));
+export function createDetailBuilders(THREE) {
+  const details = {};
+  const define = (id, description, build) => {
+    details[id] = { description, build };
+  };
   const material = (color, metalness = 0, roughness = .48, extra = {}) => new THREE.MeshStandardMaterial({color,metalness,roughness,...extra});
   const m = {
     casting: material(0xb6c0c1,.46,.38), edge: material(0xd1d8d6,.52,.29), darkMetal: material(0x576669,.76,.32),
@@ -33,10 +36,8 @@ export function refineInverterDetails(THREE, parts) {
   };
   const axialX = (p,r,length,x,y,z,mat) => {const o=cyl(p,r,length,[x,y,z],mat);o.rotation.z=Math.PI/2;return o;};
   const axialZ = (p,r,length,x,y,z,mat) => {const o=cyl(p,r,length,[x,y,z],mat);o.rotation.x=Math.PI/2;return o;};
-  const addTube = (p,points,r,mat) => {const curve = new THREE.CatmullRomCurve3(points.map(v=>new THREE.Vector3(...v)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),mat);p.add(mesh);};
-  const replace = (id, description, build) => {const part=byId[id];if(!part)throw new Error(`Missing inverter component: ${id}`);part.group.clear();if(description)part.description=description;build(part.group);part.group.traverse(child=>{child.userData.partId=id;});};
 
-  replace('housing','A ribbed cast-metal enclosure supports the internal stack and provides a bolted flange for the removable cover. The visible mounting bosses and seals are illustrative.',p=>{
+  define('housing','A ribbed cast-metal enclosure supports the internal stack and provides a bolted flange for the removable cover. The visible mounting bosses and seals are illustrative.',p=>{
     box(p,[3.28,.12,2.38],[0,.06,0],m.casting);
     // Stop walls inside the flange to avoid coincident faces at its upper surface.
     for(const x of [-1.58,1.58])box(p,[.12,1.00,2.38],[x,.62,0],m.casting);
@@ -66,7 +67,7 @@ export function refineInverterDetails(THREE, parts) {
     for(const x of [-1.45,1.45])box(p,[.025,.012,2.06],[x,1.175,0],m.seal);
     for(const z of [-1.02,1.02])box(p,[2.92,.012,.025],[0,1.175,z],m.seal);
   });
-  replace('coldplate','A flat liquid-cooled cold plate contacts the power modules. Two hose connections represent coolant inlet and outlet; the internal passages are not exposed.',p=>{
+  define('coldplate','A flat liquid-cooled cold plate contacts the power modules. Two hose connections represent coolant inlet and outlet; the internal passages are not exposed.',p=>{
     box(p,[2.94,.16,2.02],[0,.20,0],m.steel,.014);
     box(p,[2.78,.012,1.86],[0,.286,0],m.edge);
     for (const y of [.11,.145,.18]) {
@@ -93,7 +94,7 @@ export function refineInverterDetails(THREE, parts) {
     cyl(p,.008,.003,[x-w*.33,y+.019,z-d*.31],m.cream,10);
   };
   const smd=(p,x,y,z) => {box(p,[.06,.025,.028],[x,y,z],m.cream);for(const dx of [-.025,.025])box(p,[.012,.026,.029],[x+dx,y,z],m.solder);};
-  replace('gate-driver','A common green gate-driver board carries isolated driver channels and bias circuits near the three power modules. It is a representative arrangement, not a PCB layout for manufacture.',p=>{
+  define('gate-driver','A common green gate-driver board carries isolated driver channels and bias circuits near the three power modules. It is a representative arrangement, not a PCB layout for manufacture.',p=>{
     // A full-width board gives the exploded stack the coherent outline of an inverter.
     pcb(p,0,.735,.20,2.67,.48);
     for(let phase=0;phase<3;phase++){
@@ -111,7 +112,7 @@ export function refineInverterDetails(THREE, parts) {
       for(let i=0;i<4;i++)box(p,[.012,.014,.045],[x+(i-1.5)*.025,.855,.02],m.gold);
     }
   });
-  replace('control-card','The controller PCB carries the microcontroller and interfaces for gate commands, current feedback, protection and vehicle communications. The layout is illustrative.',p=>{
+  define('control-card','The controller PCB carries the microcontroller and interfaces for gate commands, current feedback, protection and vehicle communications. The layout is illustrative.',p=>{
     pcb(p,0,1.03,-.49,2.55,.68);
     chip(p,-.05,1.095,-.48,.29,.25);
     for(let i=0;i<8;i++){const d=(i-3.5)*.028;for(const sign of [-1,1]){box(p,[.018,.008,.010],[-.05+sign*.159,1.087,-.48+d],m.solder);box(p,[.010,.008,.018],[-.05+d,1.087,-.48+sign*.139],m.solder);}}
@@ -126,7 +127,7 @@ export function refineInverterDetails(THREE, parts) {
     }
     for(const x of [-1.14,1.14])for(const z of [-.72,-.25]){cyl(p,.025,.14,[x,.94,z],m.steel,12);screw(p,x,1.075,z,.026);}
   });
-  replace('current-sensors','Three aperture-style sensors surround the phase busbars. They measure magnetic field around each conductor and send current feedback to the controller.',p=>{
+  define('current-sensors','Three aperture-style sensors surround the phase busbars. They measure magnetic field around each conductor and send current feedback to the controller.',p=>{
     for(let phase=0;phase<3;phase++){
       const x=-.93+phase*.93,z=.93,cy=.62;
       // Four sides leave a true open window around the flat phase conductor.
@@ -138,7 +139,7 @@ export function refineInverterDetails(THREE, parts) {
       box(p,[.10,.06,.07],[x+.14,cy+.18,z-.03],m.black);
     }
   });
-  replace('hv-input','The orange two-pole connector identifies the high-voltage DC input from the battery. The connector has a mounting flange, locking feature and recessed contacts.',p=>{
+  define('hv-input','The orange two-pole connector identifies the high-voltage DC input from the battery. The connector has a mounting flange, locking feature and recessed contacts.',p=>{
     box(p,[.60,.46,.09],[-1.20,.57,-1.215],m.darkMetal);
     for(const x of [-1.43,-.97])for(const y of [.40,.74])boltZ(p,x,y,-1.27,.027);
     box(p,[.48,.34,.30],[-1.20,.57,-1.37],m.orange,.021);
@@ -151,7 +152,7 @@ export function refineInverterDetails(THREE, parts) {
       box(p,[.075,y-.56,.07],[x,(y+.56)/2,-1.16],metal);
     }
   });
-  replace('motor-output','Three sealed orange high-voltage terminals carry the U, V and W phase currents to the traction motor.',p=>{
+  define('motor-output','Three sealed orange high-voltage terminals carry the U, V and W phase currents to the traction motor.',p=>{
     for(let phase=0;phase<3;phase++){
       const x=-.93+phase*.93;
       box(p,[.40,.39,.08],[x,.60,1.19],m.darkMetal,.014);
@@ -163,7 +164,7 @@ export function refineInverterDetails(THREE, parts) {
       box(p,[.16,.055,.18],[x,.62,1.16],m.copper);
     }
   });
-  replace('lid','The removable cover bolts to a gasketed flange. It is shown translucent so the interior remains visible; a real enclosure cover would normally be opaque.',p=>{
+  define('lid','The removable cover bolts to a gasketed flange. It is shown translucent so the interior remains visible; a real enclosure cover would normally be opaque.',p=>{
     box(p,[3.22,.065,2.32],[0,1.215,0],m.lid);
     for(const x of [-1.55,1.55])box(p,[.10,.07,2.32],[x,1.215,0],m.edge,.014);
     for(const z of [-1.12,1.12])box(p,[3.04,.07,.10],[0,1.215,z],m.edge,.014);
@@ -177,4 +178,5 @@ export function refineInverterDetails(THREE, parts) {
     }
     for(const z of [-1.04,1.04])box(p,[2.80,.035,.055],[0,1.26,z],m.casting);
   });
+  return details;
 }
