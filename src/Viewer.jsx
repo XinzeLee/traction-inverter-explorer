@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createInverter } from './inverter.js';
 import { createVehicleContext } from './vehicle.js';
 import { createVehicleSystem } from './vehicleSystem.js';
+import { lightStudio } from './studio.js';
+import { finishInverter } from './finishes.js';
 import { pickableGroups } from './picking.js';
 
 export default function Viewer({ exploded, vehicle, selected, systemSelected, isolate, onSelect, onSystemSelect, onParts, onSystemParts, onSystemConnections, resetKey }) {
@@ -18,17 +20,13 @@ export default function Viewer({ exploded, vehicle, selected, systemSelected, is
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
     element.appendChild(renderer.domElement);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2.5; controls.maxDistance = 28;
     controls.target.set(0, 1.0, 0); controls.update();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x929ea1, 2.3));
-    const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(4, 9, 7); scene.add(key);
-    const fill = new THREE.DirectionalLight(0xb9d1ff, 1.1); fill.position.set(-5, 4, -4); scene.add(fill);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: '#e8ece9', roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.66; scene.add(floor);
-    const grid = new THREE.GridHelper(24, 48, 0xbcc8c5, 0xd4dcd8); grid.position.y = -0.655; grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+    const studio = lightStudio(scene, renderer);
+    const { floor } = studio;
+    const grid = new THREE.GridHelper(24, 48, 0xbcc8c5, 0xd4dcd8); grid.position.y = -0.655; grid.material.transparent = true; grid.material.opacity = 0.16; scene.add(grid);
     const { group: assembly, parts } = createInverter(THREE); scene.add(assembly);
     const car = createVehicleContext(); car.visible = false;
     const batteryEnvelope = car.getObjectByName('Illustrative battery envelope'); if (batteryEnvelope) batteryEnvelope.visible = false;
@@ -37,7 +35,12 @@ export default function Viewer({ exploded, vehicle, selected, systemSelected, is
     const originals = new Map();
     const cloneMaterials = object => { if (object.isMesh) {const mats = Array.isArray(object.material) ? object.material : [object.material]; object.material = Array.isArray(object.material) ? mats.map(m => m.clone()) : mats[0].clone();} };
     parts.forEach(part => { originals.set(part.id, part.group.position.clone()); part.group.traverse(object => { if (object.isMesh) object.userData.partId = part.id; cloneMaterials(object); }); });
-    vehicleParts.forEach(part => part.group.traverse(cloneMaterials));
+    vehicleParts.forEach(part => part.group.traverse(object => {
+      cloneMaterials(object);
+      if (object.isMesh && !object.material.transparent) object.castShadow = object.receiveShadow = true;
+    }));
+    const housing = parts.find(part => part.id === 'housing').group;
+    const releaseTextures = finishInverter(parts);
     onParts(parts.map(({ group, explodedOffset, ...part }) => part));
     onSystemParts(vehicleParts.map(({ group, labelAnchor, ...part }) => part));
     onSystemConnections(connections);
@@ -62,25 +65,48 @@ export default function Viewer({ exploded, vehicle, selected, systemSelected, is
       }
     };
     renderer.domElement.addEventListener('pointerdown', pointerDown); renderer.domElement.addEventListener('pointerup', pointerUp);
-    const resize = () => { const { clientWidth, clientHeight } = element; if (!clientWidth || !clientHeight) return; camera.aspect = clientWidth/clientHeight; camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1, 1 / camera.aspect))); camera.updateProjectionMatrix(); renderer.setSize(clientWidth, clientHeight, false); };
+    let viewChanged = true;
+    const invalidateView = () => { viewChanged = true; };
+    controls.addEventListener('change', invalidateView);
+    const resize = () => { invalidateView(); const { clientWidth, clientHeight } = element; if (!clientWidth || !clientHeight) return; camera.aspect = clientWidth/clientHeight; camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1, 1 / camera.aspect))); camera.updateProjectionMatrix(); renderer.setSize(clientWidth, clientHeight, false); };
     const observer = new ResizeObserver(resize); observer.observe(element); resize();
+    let lastState;
+    let lastIsolation = '';
+    const targetPosition = new THREE.Vector3();
+    const targetScale3 = new THREE.Vector3();
+    const offset3 = new THREE.Vector3();
     let frame; const clock = new THREE.Clock(); const projected = new THREE.Vector3();
     const animate = () => {
       frame = requestAnimationFrame(animate); const dt = clock.getDelta(); const s = state.current;
       const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches; const factor = instant ? 1 : 1-Math.exp(-9*dt);
       car.visible = s.vehicle; system.visible = s.vehicle;
-      floor.position.y += ((s.vehicle ? -0.01 : -0.66) - floor.position.y) * factor; grid.position.y = floor.position.y + 0.005;
+      const floorY = s.vehicle ? -.01 : s.exploded ? -.50 : -.035;
+      const movingFloor = Math.abs(floorY-floor.position.y)>.0001;
+      floor.position.y += (floorY-floor.position.y) * factor;
+      grid.position.y = floor.position.y + .005;
       const targetScale = s.vehicle ? 0.38 : 1;
-      assembly.scale.lerp(new THREE.Vector3(targetScale,targetScale,targetScale), factor);
-      assembly.position.lerp(s.vehicle ? new THREE.Vector3(2.3,1.0,0) : new THREE.Vector3(0,0,0), factor);
+      targetScale3.setScalar(targetScale);
+      if (s.vehicle) targetPosition.set(2.3,1,0);
+      else targetPosition.set(0,0,0);
+      const isolation = s.isolate ? s.selected : '';
+      let moved = lastIsolation !== isolation || assembly.position.distanceToSquared(targetPosition)>1e-9;
+      lastIsolation = isolation;
+      assembly.scale.lerp(targetScale3, factor);
+      assembly.position.lerp(targetPosition, factor);
       parts.forEach(part => {
-        const original = originals.get(part.id), offset = part.explodedOffset;
-        const target = original.clone().add(new THREE.Vector3(...offset).multiplyScalar(!s.vehicle && s.exploded ? 1 : 0));
+        const target = targetPosition.copy(originals.get(part.id));
+        if (!s.vehicle && s.exploded) target.add(offset3.fromArray(part.explodedOffset));
+        if (part.group.position.distanceToSquared(target)>1e-9) moved=true;
         part.group.position.lerp(target, factor); part.group.visible = s.vehicle || !s.isolate || part.id === s.selected;
-        part.group.traverse(object => { if (!object.isMesh) return; const mats = Array.isArray(object.material) ? object.material : [object.material]; mats.forEach(m => {if (m.emissive) {const selectedNow = s.vehicle ? s.systemSelected === 'sys-inverter' : s.selected === part.id && !s.isolate; m.emissive.set(selectedNow ? '#1c6691' : '#000000'); m.emissiveIntensity = selectedNow ? 0.20 : 0;}}); });
+        if (lastState === s) return;
+        part.group.traverse(object => { if (!object.isMesh) return; const mats = Array.isArray(object.material) ? object.material : [object.material]; mats.forEach(m => {if (m.emissive) {const selectedNow = s.vehicle ? s.systemSelected === 'sys-inverter' : s.selected === part.id && !s.isolate; m.emissive.set(selectedNow ? '#1c6691' : '#000000'); m.emissiveIntensity = selectedNow ? 0.12 : 0;}}); });
       });
-      vehicleParts.forEach(part => part.group.traverse(object => {if (!object.isMesh) return; const mats=Array.isArray(object.material)?object.material:[object.material];mats.forEach(m => {if (m.emissive) {m.emissive.set(part.id===s.systemSelected?'#23627a':'#000000');m.emissiveIntensity=part.id===s.systemSelected?.22:0;}});}));
-      controls.update(); camera.updateMatrixWorld();
+      controls.update();
+      if (!moved && !viewChanged && !movingFloor && lastState === s) return;
+      viewChanged = false;
+      if (lastState !== s) vehicleParts.forEach(part => part.group.traverse(object => {if (!object.isMesh) return; const mats=Array.isArray(object.material)?object.material:[object.material];mats.forEach(m => {if (m.emissive) {m.emissive.set(part.id===s.systemSelected?'#23627a':'#000000');m.emissiveIntensity=part.id===s.systemSelected?.22:0;}});}));
+      lastState = s;
+      camera.updateMatrixWorld();
       const occupied = [];
       markers.forEach(marker => {
         if (!s.vehicle) {marker.button.style.display='none'; return;}
@@ -93,10 +119,11 @@ export default function Viewer({ exploded, vehicle, selected, systemSelected, is
         py=Math.min(element.clientHeight-16,py); occupied.push({x,y:py});
         marker.button.style.left=`${x}px`;marker.button.style.top=`${py}px`;marker.button.setAttribute('aria-pressed',String(marker.id===s.systemSelected));
       });
+      studio.update(s.vehicle, moved, s.isolate, housing);
       renderer.render(scene,camera);
     }; animate();
     runtime.current = { camera, controls, parts };
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.domElement.removeEventListener('pointerdown', pointerDown); renderer.domElement.removeEventListener('pointerup', pointerUp); markers.forEach(m=>m.button.remove()); controls.dispose(); scene.traverse(obj => { if (obj.geometry) obj.geometry.dispose(); if (obj.material) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m.dispose()); }); renderer.dispose(); renderer.domElement.remove(); runtime.current = null; };
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.domElement.removeEventListener('pointerdown', pointerDown); renderer.domElement.removeEventListener('pointerup', pointerUp); markers.forEach(m=>m.button.remove()); controls.removeEventListener('change',invalidateView); controls.dispose(); studio.dispose(); releaseTextures(); scene.traverse(obj => { if (obj.geometry) obj.geometry.dispose(); if (obj.material) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m.dispose()); }); renderer.dispose(); renderer.domElement.remove(); runtime.current = null; };
   }, []);
   useEffect(() => { if (!runtime.current) return; const { camera, controls } = runtime.current; if (vehicle) { camera.position.set(8.0, 7.1, 10.5); controls.target.set(-.2,.7,.5); } else { camera.position.set(5.8,5.2,7.2); controls.target.set(0,1.0,0); } controls.update(); }, [vehicle, resetKey]);
   useEffect(() => {

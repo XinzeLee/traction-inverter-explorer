@@ -23,6 +23,7 @@ export function createInverter(THREE) {
     plastic: mat(0x252d31, .05, .54), film: mat(0x324650, .06, .58),
     insulation: mat(0xded9cd, .04, .65), label: mat(0xb5c2bb, .03, .8),
   };
+  for (const [name, mat] of Object.entries(m)) mat.name = name;
   const box = (parent, size, pos, material, name = '') => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
     mesh.position.set(...pos); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -93,6 +94,8 @@ export function createInverter(THREE) {
       const x = -1.12 + i * .56;
       // Cylindrical resin-filled film-capacitor cans with twin flat busbar tabs.
       const can = cylinder(p, .195, .43, [x, .525, -.68], m.plastic, 40); can.name = 'Film capacitor case';
+      can.userData.designator = 'C' + (i+1);
+      cylinder(p, .196, .016, [x,.32,-.68], m.black, 40);
       cylinder(p, .194, .026, [x, .751, -.68], m.dark, 40);
       cylinder(p, .172, .012, [x, .769, -.68], m.silver, 40);
       cylinder(p, .146, .009, [x, .779, -.68], m.black, 40);

@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
 // Representative industrial details informed by TI's TIDM-02014 reference design
 // (https://www.ti.com/lit/ug/tiduf23/tiduf23.pdf, sections 3.1.1.3–3.1.1.7)
 // and LEM HAH3 / HC5 open-aperture sensors (https://www.lem.com/en/hah3,
@@ -14,11 +16,21 @@ export function refineInverterDetails(THREE, parts) {
     cream: material(0xcabca0,.05,.66), white: material(0xe2e1d3,.03,.52),
     lid: material(0xb9c7c9,.58,.34,{transparent:true,opacity:.54,depthWrite:false})
   };
-  const box = (p, s, pos, mat) => {const o=new THREE.Mesh(new THREE.BoxGeometry(...s),mat);o.position.set(...pos);p.add(o);return o;};
+  for (const [name, mat] of Object.entries(m)) mat.name = name;
+  const box = (p, s, pos, mat, radius = 0) => {
+    const geometry = radius ? new RoundedBoxGeometry(...s, 2, radius) : new THREE.BoxGeometry(...s);
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(...pos);
+    p.add(mesh);
+    return mesh;
+  };
   const cyl = (p,r,h,pos,mat,n=28) => {const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,n),mat);o.position.set(...pos);p.add(o);return o;};
   const torus = (p,r,t,pos,mat,axis='y') => {const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,28),mat);o.position.set(...pos);if(axis==='y')o.rotation.x=Math.PI/2;if(axis==='x')o.rotation.y=Math.PI/2;p.add(o);return o;};
   const screw = (p,x,y,z,r=.038) => {cyl(p,r,.025,[x,y,z],m.steel,12);box(p,[r*1.05,.006,.009],[x,y+.014,z],m.dark);};
-  const boltZ = (p,x,y,z,r=.035) => {const c=cyl(p,r,.025,[x,y,z],m.steel,12);c.rotation.x=Math.PI/2;};
+  const boltZ = (p,x,y,z,r=.035) => {
+    cyl(p,r,.025,[x,y,z],m.steel,12).rotation.x = Math.PI/2;
+    cyl(p,r*.52,.004,[x,y,z+Math.sign(z)*.013],m.dark,6).rotation.x = Math.PI/2;
+  };
   const axialX = (p,r,length,x,y,z,mat) => {const o=cyl(p,r,length,[x,y,z],mat);o.rotation.z=Math.PI/2;return o;};
   const axialZ = (p,r,length,x,y,z,mat) => {const o=cyl(p,r,length,[x,y,z],mat);o.rotation.x=Math.PI/2;return o;};
   const addTube = (p,points,r,mat) => {const curve = new THREE.CatmullRomCurve3(points.map(v=>new THREE.Vector3(...v)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),mat);p.add(mesh);};
@@ -26,31 +38,36 @@ export function refineInverterDetails(THREE, parts) {
 
   replace('housing','A ribbed cast-metal enclosure supports the internal stack and provides a bolted flange for the removable cover. The visible mounting bosses and seals are illustrative.',p=>{
     box(p,[3.28,.12,2.38],[0,.06,0],m.casting);
-    // Raised peripheral walls meet the cover flange at y=1.17.
-    for(const x of [-1.58,1.58])box(p,[.12,1.05,2.38],[x,.645,0],m.casting);
+    // Stop walls inside the flange to avoid coincident faces at its upper surface.
+    for(const x of [-1.58,1.58])box(p,[.12,1.00,2.38],[x,.62,0],m.casting);
     // Split end walls around the connector apertures so the plugs and phase
     // conductors pass through the casing rather than a solid wall.
     for(const z of [-1.13,1.13]){
-      box(p,[3.05,.26,.12],[0,.25,z],m.casting);
-      box(p,[3.05,.34,.12],[0,1.00,z],m.casting);
+      box(p,[3.04,.26,.12],[0,.25,z],m.casting);
+      box(p,[3.04,.29,.12],[0,.975,z],m.casting);
     }
-    for(const [a,b] of [[-1.525,-1.15],[-.71,-.22],[.22,.71],[1.15,1.525]])box(p,[b-a,.45,.12],[(a+b)/2,.605,1.13],m.casting);
-    for(const [a,b] of [[-1.525,-1.50],[-.90,1.525]])box(p,[b-a,.45,.12],[(a+b)/2,.605,-1.13],m.casting);
-    for(const x of [-1.57,1.57])box(p,[.22,.06,2.42],[x,1.14,0],m.edge);
-    for(const z of [-1.14,1.14])box(p,[3.03,.06,.22],[0,1.14,z],m.edge);
+    for(const [a,b] of [[-1.52,-1.15],[-.71,-.22],[.22,.71],[1.15,1.52]])box(p,[b-a,.45,.12],[(a+b)/2,.605,1.13],m.casting);
+    for(const [a,b] of [[-1.52,-1.50],[-.90,1.52]])box(p,[b-a,.45,.12],[(a+b)/2,.605,-1.13],m.casting);
+    for(const x of [-1.57,1.57])box(p,[.22,.06,2.50],[x,1.14,0],m.edge,.014);
+    for(const z of [-1.14,1.14])box(p,[2.92,.06,.22],[0,1.14,z],m.edge,.014);
     // Outside stiffening fins and shallow casting webs.
     for(const x of [-1.49,-1.05,-.61,-.17,.27,.71,1.15,1.49]) {
-      if (![ -.93, 0, .93 ].some(v=>Math.abs(x-v)<.25)) box(p,[.075,.74,.12],[x,.54,1.205],m.casting);
-      if (Math.abs(x+1.20)>.38) box(p,[.075,.74,.12],[x,.54,-1.205],m.casting);
+      if (![ -.93, 0, .93 ].some(v=>Math.abs(x-v)<.25)) box(p,[.075,.74,.12],[x,.54,1.205],m.casting,.014);
+      if (Math.abs(x+1.20)>.38) box(p,[.075,.74,.12],[x,.54,-1.205],m.casting,.014);
     }
-    for(const z of [-.91,-.46,0,.46,.91])for(const x of [-1.65,1.65])box(p,[.12,.74,.075],[x,.54,z],m.casting);
-    for(const x of [-1.75,1.75])for(const z of [-.8,.8]){box(p,[.35,.11,.30],[x,.11,z],m.casting);cyl(p,.085,.012,[x,.175,z],m.darkMetal);torus(p,.086,.014,[x,.18,z],m.edge);}
+    for(const z of [-.91,-.46,0,.46,.91])for(const x of [-1.65,1.65])box(p,[.12,.74,.075],[x,.54,z],m.casting,.014);
+    for(const x of [-1.75,1.75])for(const z of [-.8,.8]){box(p,[.35,.11,.30],[x,.11,z],m.casting,.014);cyl(p,.085,.012,[x,.175,z],m.darkMetal);torus(p,.086,.014,[x,.18,z],m.edge);}
+    for (const [i, x] of [-.93,0,.93].entries()) {
+      const tag = box(p,[.19,.135,.004],[x,.985,1.192],m.dark);
+      tag.name = 'Phase ' + 'UVW'[i];
+    }
+    box(p,[.004,.29,.315],[1.642,.70,.23],m.white).name = 'High voltage';
     // Gasket line around the lid seat.
     for(const x of [-1.45,1.45])box(p,[.025,.012,2.06],[x,1.175,0],m.seal);
     for(const z of [-1.02,1.02])box(p,[2.92,.012,.025],[0,1.175,z],m.seal);
   });
   replace('coldplate','A flat liquid-cooled cold plate contacts the power modules. Two hose connections represent coolant inlet and outlet; the internal passages are not exposed.',p=>{
-    box(p,[2.94,.16,2.02],[0,.20,0],m.steel);
+    box(p,[2.94,.16,2.02],[0,.20,0],m.steel,.014);
     box(p,[2.78,.012,1.86],[0,.286,0],m.edge);
     for (const y of [.11,.145,.18]) {
       for (const z of [-1.005,1.005]) box(p,[2.85,.012,.025],[0,y,z],m.darkMetal);
@@ -67,11 +84,11 @@ export function refineInverterDetails(THREE, parts) {
     }
   });
   const pcb = (p,x,y,z,w,d) => {
-    box(p,[w,.045,d],[x,y,z],m.pcbEdge);box(p,[w,.015,d],[x,y+.03,z],m.pcb);
+    box(p,[w,.045,d],[x,y,z],m.pcbEdge);box(p,[w,.015,d],[x,y+.03,z],m.pcb).name = 'Solder mask';
     for(const dx of [-w/2+.075,w/2-.075])for(const dz of [-d/2+.075,d/2-.075]){torus(p,.032,.008,[x+dx,y+.042,z+dz],m.gold);cyl(p,.021,.006,[x+dx,y+.044,z+dz],m.dark);}
   };
   const chip = (p,x,y,z,w,d) => {
-    box(p,[w,.035,d],[x,y,z],m.chip);
+    box(p,[w,.035,d],[x,y,z],m.chip,.006).name = w > .2 ? 'Controller IC' : 'IC';
     for(let i=0;i<4;i++){const dz=(i-1.5)*d*.2;for(const s of [-1,1])box(p,[.035,.008,.012],[x+s*(w/2+.012),y-.009,z+dz],m.solder);}
     cyl(p,.008,.003,[x-w*.33,y+.019,z-d*.31],m.cream,10);
   };
@@ -124,8 +141,8 @@ export function refineInverterDetails(THREE, parts) {
   replace('hv-input','The orange two-pole connector identifies the high-voltage DC input from the battery. The connector has a mounting flange, locking feature and recessed contacts.',p=>{
     box(p,[.60,.46,.09],[-1.20,.57,-1.215],m.darkMetal);
     for(const x of [-1.43,-.97])for(const y of [.40,.74])boltZ(p,x,y,-1.27,.027);
-    box(p,[.48,.34,.30],[-1.20,.57,-1.37],m.orange);
-    box(p,[.38,.27,.06],[-1.20,.57,-1.54],m.orangeDark);
+    box(p,[.48,.34,.30],[-1.20,.57,-1.37],m.orange,.021);
+    box(p,[.38,.27,.06],[-1.20,.57,-1.54],m.orangeDark,.021);
     box(p,[.39,.07,.11],[-1.20,.77,-1.40],m.black);
     for(const x of [-1.31,-1.09]){axialZ(p,.075,.02,x,.57,-1.575,m.black);axialZ(p,.04,.025,x,.57,-1.59,m.steel);torus(p,.076,.009,[x,.57,-1.594],m.seal,'z');}
     // Simplified internal connection tabs reach the two separate DC layers.
@@ -137,24 +154,24 @@ export function refineInverterDetails(THREE, parts) {
   replace('motor-output','Three sealed orange high-voltage terminals carry the U, V and W phase currents to the traction motor.',p=>{
     for(let phase=0;phase<3;phase++){
       const x=-.93+phase*.93;
-      box(p,[.40,.39,.08],[x,.60,1.19],m.darkMetal);
+      box(p,[.40,.39,.08],[x,.60,1.19],m.darkMetal,.014);
       for(const dx of [-.15,.15])for(const dy of [-.14,.14])boltZ(p,x+dx,.60+dy,1.24,.024);
-      box(p,[.32,.29,.27],[x,.60,1.37],m.orange);
-      box(p,[.24,.21,.045],[x,.60,1.53],m.orangeDark);
-      axialZ(p,.09,.015,x,.60,1.565,m.black);axialZ(p,.054,.02,x,.60,1.58,m.steel);torus(p,.092,.009,[x,.60,1.59],m.seal,'z');
+      box(p,[.32,.29,.27],[x,.60,1.37],m.orange,.021);
+      box(p,[.24,.21,.045],[x,.60,1.53],m.orangeDark,.021);
+      axialZ(p,.09,.015,x,.60,1.565,m.black);axialZ(p,.054,.02,x,.60,1.58,m.steel);axialZ(p,.034,.005,x,.60,1.592,m.dark);torus(p,.092,.009,[x,.60,1.59],m.seal,'z');
       box(p,[.16,.05,.09],[x,.775,1.37],m.black);
       box(p,[.16,.055,.18],[x,.62,1.16],m.copper);
     }
   });
   replace('lid','The removable cover bolts to a gasketed flange. It is shown translucent so the interior remains visible; a real enclosure cover would normally be opaque.',p=>{
     box(p,[3.22,.065,2.32],[0,1.215,0],m.lid);
-    for(const x of [-1.55,1.55])box(p,[.10,.07,2.32],[x,1.215,0],m.edge);
-    for(const z of [-1.12,1.12])box(p,[3.04,.07,.10],[0,1.215,z],m.edge);
+    for(const x of [-1.55,1.55])box(p,[.10,.07,2.32],[x,1.215,0],m.edge,.014);
+    for(const z of [-1.12,1.12])box(p,[3.04,.07,.10],[0,1.215,z],m.edge,.014);
     for(const x of [-1.42,-.48,.48,1.42])for(const z of [-1.03,1.03])screw(p,x,1.26,z,.038);
     for(const x of [-1.49,1.49])for(const z of [-.62,0,.62])screw(p,x,1.26,z,.035);
     // Reinforcing ribs and bosses evoke the cast metal lid while the translucent
     // face keeps the contents inspectable in assembled view.
-    for(const x of [-1.15,-.92,-.69,-.46,-.23,0,.23,.46,.69,.92,1.15])box(p,[.032,.025,1.80],[x,1.264,0],m.edge);
+    for(const x of [-1.15,-.92,-.69,-.46,-.23,0,.23,.46,.69,.92,1.15])box(p,[.032,.025,1.80],[x,1.264,0],m.edge,.009);
     for(const x of [-1.42,1.42])for(const z of [-.98,-.48,0,.48,.98]){
       cyl(p,.07,.05,[x,1.25,z],m.casting,20);screw(p,x,1.284,z,.028);
     }
